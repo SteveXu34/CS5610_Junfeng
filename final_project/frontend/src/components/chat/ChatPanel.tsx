@@ -22,7 +22,7 @@ const SCENARIOS: string[] = [
   'Which Maine hospitals have the most inspection citations?',
 ];
 
-export function ChatPanel() {
+export function ChatPanel({ onReportSaved }: { onReportSaved?: () => void } = {}) {
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
@@ -81,6 +81,7 @@ export function ChatPanel() {
     try {
       await saveReport(msg.report);
       setMessages((m) => m.map((x, i) => (i === idx ? { ...x, saved: true } : x)));
+      onReportSaved?.();   // tell the Saved reports panel to re-fetch
     } catch (e) {
       setError((e as Error).message);
     }

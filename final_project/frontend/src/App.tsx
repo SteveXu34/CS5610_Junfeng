@@ -246,6 +246,9 @@ function App() {
   const [mode, setMode] =
     useState<Mode>('chat');
 
+  // Bumped when a report is saved in the chat, so the Saved reports panel re-fetches.
+  const [savedVersion, setSavedVersion] = useState(0);
+
   // --------------------------------------------------------
   // Selected hospital for Hospital Profile
   // --------------------------------------------------------
@@ -1035,7 +1038,7 @@ function App() {
                 </div>
               </div>
 
-              <ChatPanel />
+              <ChatPanel onReportSaved={() => setSavedVersion((v) => v + 1)} />
             </section>
           ) : (
             /* ================================================
@@ -1666,7 +1669,7 @@ function App() {
           className="saved-section"
           id="saved-reports"
         >
-          <SavedReports />
+          <SavedReports refreshToken={savedVersion} />
         </section>
       </main>
 

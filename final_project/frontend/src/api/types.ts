@@ -109,10 +109,16 @@ export interface ReportSummary {
 }
 
 export interface ReportProfileMeasure {
-  measure: string; label: string; value: number | null;
+  measure: string; label: string; category: string; value: number | null;
   caveats: string[]; sources: CmsSource[];
   summary?: Record<string, number | null>;
   categories?: { description: string; count: number }[];
+}
+
+export interface ReportInspection {
+  inspection_id: string; survey_date: string | null; survey_type: string | null;
+  findings: { deficiency_tag: string | null; description: string | null;
+              tag_type?: string | null; narrative_included?: boolean }[];
 }
 
 /** The structured report from /api/s5/ask (data.report) and /api/chat (data.report). */
@@ -131,6 +137,7 @@ export interface Report {
   metric?: Record<string, number>;
   hospital?: Partial<ReportHospital> & { facility_id: string };
   measures?: ReportProfileMeasure[];
+  inspections?: ReportInspection[];
 }
 
 export type ChatStatus = 'answered' | 'cannot_answer' | 'refused' | 'clarify';

@@ -35,16 +35,51 @@ export function ReportView({ report }: { report: Report }) {
       </div>
     );
   }
-  // profile
-  if (report.measures) {
+  // inspection history (hospital timeline)
+  if (report.inspections) {
     return (
       <div className="report">
         <div className="report-title">{report.hospital?.name ?? report.title}</div>
-        <table className="report-table"><tbody>
-          {report.measures.map((m) => (
-            <tr key={m.measure}><td>{m.label}</td><td className="num">{m.value ?? '—'}</td></tr>
-          ))}
-        </tbody></table>
+        {report.inspections.length === 0
+          ? <p className="report-empty">No inspections on file.</p>
+          : report.inspections.map((ins) => (
+              <div key={ins.inspection_id} className="report-inspection">
+                <div className="report-inspection-head">{ins.survey_date ?? '—'} · {ins.survey_type ?? ''}</div>
+                <ul>{ins.findings.map((f, i) => (
+                  <li key={i}>{f.deficiency_tag}: {f.description}</li>
+                ))}</ul>
+              </div>
+            ))}
+        <Footer report={report} />
+      </div>
+    );
+  }
+  // profile
+  if (report.measures) {
+    const measures = report.measures;
+    const groups = new Map<string, typeof measures>();
+    for (const m of measures) {
+      const g = groups.get(m.category) ?? [];
+      g.push(m); groups.set(m.category, g);
+    }
+    return (
+      <div className="report">
+        <div className="report-title">{report.hospital?.name ?? report.title}</div>
+        {[...groups.entries()].map(([cat, ms]) => (
+          <div key={cat} className="report-group">
+            <div className="report-group-head">{cat}</div>
+            <table className="report-table"><tbody>
+              {ms.map((m) => (
+                <tr key={m.measure}>
+                  <td>{m.label}</td>
+                  <td className="num">{m.summary
+                    ? `${m.summary.citation_count ?? '—'} citations`
+                    : (m.value ?? '—')}</td>
+                </tr>
+              ))}
+            </tbody></table>
+          </div>
+        ))}
         <Footer report={report} />
       </div>
     );

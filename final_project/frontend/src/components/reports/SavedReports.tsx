@@ -4,7 +4,7 @@ import type { SavedReportFull, SavedReportMeta } from '../../api/types';
 import { ReportView } from '../report/ReportView';
 import './SavedReports.css';
 
-export function SavedReports() {
+export function SavedReports({ refreshToken }: { refreshToken?: number } = {}) {
   const [reports, setReports] = useState<SavedReportMeta[] | null>(null);
   const [open, setOpen] = useState<SavedReportFull | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +18,7 @@ export function SavedReports() {
       setError((e as Error).message);
     }
   }
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { void refresh(); }, [refreshToken]);
 
   async function onOpen(id: number) {
     try { setOpen((await getReport(id)).data); } catch (e) { setError((e as Error).message); }
