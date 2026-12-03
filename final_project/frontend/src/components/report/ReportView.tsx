@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { Report } from '../../api/types';
+import { exportReportPdf } from '../../api/reports';
 import './ReportView.css';
 
 function Footer({ report }: { report: Report }) {
@@ -24,6 +26,29 @@ function Footer({ report }: { report: Report }) {
 }
 
 export function ReportView({ report }: { report: Report }) {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function handleExport() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const blob = await exportReportPdf(report);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${report.title || 'hqe-report'}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setExportError((e as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   // count / aggregate
   if (report.metric) {
     const value = report.metric.count ?? report.metric.value;
@@ -90,6 +115,14 @@ export function ReportView({ report }: { report: Report }) {
   return (
     <div className="report">
       <div className="report-title">{report.title}</div>
+      {hospitals.length > 0 && (
+        <div className="report-export">
+          <button type="button" onClick={handleExport} disabled={exporting}>
+            {exporting ? 'Generating PDF…' : 'Export PDF'}
+          </button>
+          {exportError && <span className="report-export-error">{exportError}</span>}
+        </div>
+      )}
       {hospitals.length === 0 ? (
         <p className="report-empty">No matching hospitals found.</p>
       ) : (

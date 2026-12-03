@@ -12,3 +12,13 @@
 .report-group-head { font-weight: 600; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; margin: 6px 0 2px; }
 .report-inspection { margin: 6px 0; }
 .report-inspection-head { font-weight: 600; font-size: 12px; margin-bottom: 2px; }
+.report-export { margin: 10px 0 14px; display: flex; align-items: center; gap: 10px; }
+.report-export button {
+  padding: 9px 20px; border: 0; border-radius: 30px;
+  background: var(--ink); color: #ffffff;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.01em; cursor: pointer;
+  transition: background 0.15s ease;
+}
+.report-export button:hover:not(:disabled) { background: #444444; }
+.report-export button:disabled { opacity: 0.55; cursor: default; }
+.report-export-error { color: #b91c1c; font-size: 12px; font-weight: 500; }
