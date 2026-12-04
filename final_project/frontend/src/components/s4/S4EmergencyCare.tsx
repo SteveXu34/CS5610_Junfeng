@@ -36,7 +36,7 @@ export function S4EmergencyCare({
     return (
       <div className="s4-profile-metric">
         <dt>
-          Historical ED visit duration (S4)
+          Historical ED visit duration
         </dt>
 
         <dd>
@@ -57,7 +57,7 @@ export function S4EmergencyCare({
 
   return (
     <span className="s4-result-metric">
-      Historical ED duration (S4):{' '}
+      Historical ED duration :{' '}
 
       <strong>
         {data.median_minutes} min
@@ -84,7 +84,7 @@ export function S4EmergencySources({
   return (
     <details className="s4-sources">
       <summary>
-        S4 emergency care: data sources and limitations
+        Emergency care: data sources and limitations
       </summary>
 
       {response.source.map((source, index) => (

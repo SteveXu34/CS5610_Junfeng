@@ -18,7 +18,30 @@ export function SavedReports({ refreshToken }: { refreshToken?: number } = {}) {
       setError((e as Error).message);
     }
   }
-  useEffect(() => { void refresh(); }, [refreshToken]);
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadReports() {
+      try {
+        const r = await listReports();
+
+        if (cancelled) return;
+
+        setReports(r.data.reports);
+        setError(null);
+      } catch (e) {
+        if (!cancelled) {
+          setError((e as Error).message);
+        }
+      }
+    }
+
+    void loadReports();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshToken]);
 
   async function onOpen(id: number) {
     try { setOpen((await getReport(id)).data); } catch (e) { setError((e as Error).message); }

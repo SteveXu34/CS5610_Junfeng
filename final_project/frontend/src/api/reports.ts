@@ -29,3 +29,22 @@ export async function exportReportPdf(report: Report): Promise<Blob> {
   }
   return response.blob();
 }
+
+/** Build a multi-measure comparison from server-fetched CMS values (2–5 hospital IDs). */
+export async function exportComparisonPdf(facilityIds: string[]): Promise<Blob> {
+  const response = await fetch('/api/reports/compare.pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ facility_ids: facilityIds }),
+  });
+  if (!response.ok) {
+    let message = `Comparison export failed (${response.status})`;
+    try {
+      const payload = await response.json() as { error?: { message?: string } };
+      message = payload.error?.message ?? message;
+    } catch { /* Preserve status error when no JSON is available. */ }
+    throw new Error(message);
+  }
+  return response.blob();
+}

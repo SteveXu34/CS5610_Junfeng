@@ -43,7 +43,33 @@ export function ChatPanel({ onReportSaved }: { onReportSaved?: () => void } = {}
     }
   }
 
-  useEffect(() => { void begin(); }, []);
+  useEffect(() => {
+    let cancelled = false;
+
+    async function initialize() {
+      try {
+        const r = await startSession();
+
+        if (cancelled) return;
+
+        setSessionId(r.data.session_id);
+        setMessages([
+          { role: 'assistant', content: r.data.greeting },
+        ]);
+      } catch (e) {
+        if (!cancelled) {
+          setError((e as Error).message);
+        }
+      }
+    }
+
+    void initialize();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     const el = threadRef.current;
     if (el) el.scrollTop = el.scrollHeight;

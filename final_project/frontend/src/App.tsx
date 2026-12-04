@@ -7,6 +7,7 @@ import {
 
 import { apiGet } from './api/client';
 import { searchHospitals } from './api/hospitals';
+import { exportComparisonPdf } from './api/reports';
 
 import type {
   ApiResponse,
@@ -28,6 +29,11 @@ import {
   getS3HipKnee,
   type S3HipKneeResponse,
 } from './api/s3';
+
+import {
+  getS1Ratings,
+  type S1RatingsResponse,
+} from './api/s1';
 
 import HospitalProfile from './components/hospitals/HospitalProfile';
 
@@ -300,6 +306,11 @@ function App() {
   const [searchMode, setSearchMode] =
     useState<SearchMode>('full');
 
+  // Independent of opening a hospital profile; reset when a new search starts.
+  const [comparisonIds, setComparisonIds] = useState<string[]>([]);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [comparisonError, setComparisonError] = useState<string | null>(null);
+
   // S2/S3 state-level metrics and S4 city metrics.
   const [s2Result, setS2Result] =
     useState<S2HeartFailureResponse | null>(null);
@@ -309,6 +320,13 @@ function App() {
 
   const [edResult, setEdResult] =
     useState<S4Response | null>(null);
+
+  const [s1Result, setS1Result] =
+    useState<S1RatingsResponse | null>(null);
+
+  // Result order: 'name' keeps the backend order; 'hf-err' sorts by S2 ERR.
+  const [resultSort, setResultSort] =
+    useState<'name' | 'hf-err'>('name');
 
   // Number of optional filters currently selected.
   const advancedFilterCount = [
@@ -368,6 +386,7 @@ function App() {
     setSearchError(null);
     setSearchResult(null);
     setS2Result(null);
+    setS1Result(null);
     setS3Result(null);
     setEdResult(null);
 
@@ -473,6 +492,8 @@ function App() {
    * Clear filters, City options, and search results.
    */
   function clearFilters() {
+    setComparisonIds([]);
+    setComparisonError(null);
     cityRequestRef.current?.abort();
     searchRequestRef.current?.abort();
 
@@ -535,6 +556,8 @@ function App() {
     const controller = new AbortController();
     searchRequestRef.current = controller;
 
+    setComparisonIds([]);
+    setComparisonError(null);
     setSearchLoading(true);
     setSearchError(null);
     setSearchResult(null);
@@ -621,7 +644,8 @@ function App() {
       // cross-story backend endpoint is assumed.
       // ----------------------------------------------------
 
-      const [s2Load, s3Load, s4Load] = await Promise.allSettled([
+      const [s1Load, s2Load, s3Load, s4Load] = await Promise.allSettled([
+        getS1Ratings(selected.state, controller.signal),
         getS2HeartFailure(selected.state, controller.signal),
         getS3HipKnee(selected.state, controller.signal),
         selected.city
@@ -752,6 +776,8 @@ function App() {
       });
 
       setSearchMode(resultMode);
+      const s1 = s1Load.status === 'fulfilled' ? s1Load.value : null;
+      setS1Result(s1);
       setS2Result(s2);
       setS3Result(s3);
       setEdResult(s4);
@@ -768,6 +794,38 @@ function App() {
         searchRequestRef.current = null;
         setSearchLoading(false);
       }
+    }
+  }
+
+  /** Select a hospital for an independent side-by-side PDF report. */
+  function toggleComparison(id: string) {
+    setComparisonError(null);
+    setComparisonIds((current) => {
+      if (current.includes(id)) return current.filter((selected) => selected !== id);
+      if (current.length >= 5) return current;
+      return [...current, id];
+    });
+  }
+
+  async function downloadComparison() {
+    if (comparisonIds.length < 2 || comparisonIds.length > 5) return;
+    setComparisonError(null);
+    setComparisonLoading(true);
+    try {
+      // The backend does the authoritative CMS lookup; no browser values are submitted.
+      const blob = await exportComparisonPdf(comparisonIds);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'hqe-hospital-comparison.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setComparisonError(error instanceof Error ? error.message : 'Unable to export comparison PDF.');
+    } finally {
+      setComparisonLoading(false);
     }
   }
 
@@ -788,11 +846,38 @@ function App() {
     ) ?? []
   );
 
+  const s1UnratedById = new Map(
+    s1Result?.data.unrated.map(
+      (hospital) => [hospital.facility_id, hospital]
+    ) ?? []
+  );
+
   const s2ByFacilityId = new Map(
     s2Result?.data.hospitals.map(
       (hospital) => [hospital.facility_id, hospital]
     ) ?? []
   );
+
+  /**
+   * Sorted copy of the search results for display only.
+   * 'hf-err' sorts by heart-failure ERR ascending, missing ERR last.
+   */
+  const displayedHospitals = [...(searchResult?.data.hospitals ?? [])];
+
+  if (resultSort === 'hf-err') {
+    const hfErr = (facilityId: string) =>
+      s2ByFacilityId.get(facilityId)?.excess_readmission_ratio ?? null;
+
+    displayedHospitals.sort((a, b) => {
+      const errA = hfErr(a.facility_id);
+      const errB = hfErr(b.facility_id);
+
+      if (errA === null && errB === null) return 0;
+      if (errA === null) return 1;
+      if (errB === null) return -1;
+      return errA - errB;
+    });
+  }
 
   const s3ByFacilityId = new Map(
     s3Result?.data.hospitals.map(
@@ -1316,7 +1401,7 @@ function App() {
                       >
                         <option value="">Any</option>
                         <option value="below">
-                          Below expected (ERR &lt; 1)
+                          Fewer readmissions than expected (ERR &lt; 1)
                         </option>
                         <option value="at-or-above">
                           At or above expected (ERR ≥ 1)
@@ -1457,6 +1542,29 @@ function App() {
                     found
                   </h3>
 
+                  {searchMode === 'full' && searchResult.data.hospitals.length > 0 && (
+                    <div className="hqe-comparison-toolbar">
+                      <div>
+                        <strong>Compare hospitals</strong>
+                        <p>Select 2–5 hospitals to compare their quality and performance measures in a downloadable PDF report.</p>
+                        <small>{comparisonIds.length} of 5 selected</small>
+                      </div>
+                      <button
+                        type="button"
+                        className="hqe-comparison-export"
+                        disabled={
+                          comparisonIds.length < 2 ||
+                          comparisonIds.length > 5 ||
+                          comparisonLoading
+                        }
+                        onClick={() => { void downloadComparison(); }}
+                      >
+                        {comparisonLoading ? 'Generating PDF…' : 'Compare & Export PDF'}
+                      </button>
+                    </div>
+                  )}
+                  {comparisonError && <p className="hqe-comparison-error" role="alert">{comparisonError}</p>}
+
                   {/* Older backend notice */}
                   {searchMode === 'basic' && (
                     <p className="hqe-search-note">
@@ -1480,8 +1588,30 @@ function App() {
                       Clickable hospital results
                       ========================================== */}
 
+                  {/* Display order only; the data itself is unchanged */}
+                  {searchResult.data.hospitals.length > 0 && (
+                    <label htmlFor="hqe-result-sort">
+                      Sort by{' '}
+
+                      <select
+                        id="hqe-result-sort"
+                        value={resultSort}
+                        onChange={(event) =>
+                          setResultSort(
+                            event.target.value as 'name' | 'hf-err'
+                          )
+                        }
+                      >
+                        <option value="name">Name</option>
+                        <option value="hf-err">
+                          Heart-failure readmissions (best first)
+                        </option>
+                      </select>
+                    </label>
+                  )}
+
                   <div className="hqe-hospital-list">
-                    {searchResult.data.hospitals.map(
+                    {displayedHospitals.map(
                       (hospital) => {
                         const ed =
                           edByFacilityId.get(hospital.facility_id);
@@ -1489,15 +1619,31 @@ function App() {
                         const s2 =
                           s2ByFacilityId.get(hospital.facility_id);
 
+                        const unrated =
+                          s1UnratedById.get(hospital.facility_id);
+
                         const s3 =
                           s3ByFacilityId.get(hospital.facility_id);
 
                         return (
+                          <div className="hqe-comparison-result" key={hospital.facility_id}>
+                            {searchMode === 'full' && (
+                              <label className="hqe-comparison-select">
+                                <input
+                                  type="checkbox"
+                                  checked={comparisonIds.includes(hospital.facility_id)}
+                                  disabled={comparisonLoading || (
+                                    comparisonIds.length >= 5 &&
+                                    !comparisonIds.includes(hospital.facility_id)
+                                  )}
+                                  onChange={() => toggleComparison(hospital.facility_id)}
+                                  aria-label={`Compare ${hospital.name}`}
+                                />
+                                <span>Select</span>
+                              </label>
+                            )}
                           <button
                             type="button"
-                            key={
-                              hospital.facility_id
-                            }
                             className={
                               'hqe-hospital-card hqe-hospital-card--interactive'
                             }
@@ -1542,7 +1688,7 @@ function App() {
                                   <strong>
                                     {hospital.overall_rating ==
                                     null
-                                      ? 'Not rated'
+                                      ? `Not rated: ${unrated?.reason ?? (s1Result ? 'No reason given by CMS' : 'reason unavailable')}`
                                       : `${hospital.overall_rating} / 5`}
                                   </strong>
                                 </span>
@@ -1578,6 +1724,8 @@ function App() {
                                 <span>
                                   HF readmission ERR:{' '}
                                   <strong>{s2.excess_readmission_ratio}</strong>
+                                  {s2.better_than_expected === true &&
+                                    ' (Fewer readmissions than expected)'}
                                 </span>
                               )}
 
@@ -1600,6 +1748,7 @@ function App() {
                               </span>
                             </span>
                           </button>
+                          </div>
                         );
                       }
                     )}

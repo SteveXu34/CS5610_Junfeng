@@ -801,7 +801,7 @@ export default function InspectionHistory({
           {showHeading && (
             <header className="inspection-history-heading">
               <p className="inspection-eyebrow">
-                HOSPITAL INSPECTIONS · S6
+                HOSPITAL INSPECTIONS
               </p>
 
               <h2>
