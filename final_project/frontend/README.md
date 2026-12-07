@@ -1,6 +1,6 @@
 # HQE Frontend — React + TypeScript + Vite
 
-This is the **current integrated frontend** in the team archive reviewed November 19, 2026. The old v0.2 component inventory is historical and is described in [`../docs/v0.2-release.md`](../docs/v0.2-release.md); it is not the current file map.
+This is the **current integrated frontend** reviewed December 7, 2026. The old v0.2 component inventory is historical and is described in [`../docs/v0.2-release.md`](../docs/v0.2-release.md); it is not the current file map.
 
 ## Run locally
 
@@ -25,6 +25,7 @@ The Vite proxy forwards same-origin `/api/*` requests to `http://127.0.0.1:8000`
 | Multi-turn AI Chat | `src/components/chat/ChatPanel.tsx` | Authenticated `/api/chat` sessions and sample questions |
 | AI structured report rendering | `src/components/report/ReportView.tsx` | Count/list/profile/timeline reports and source details |
 | Saved reports | `src/components/reports/SavedReports.tsx` | User-scoped save/open/archive |
+| PDF exports | `src/components/report/ReportView.tsx`, `src/App.tsx`, `src/api/reports.ts` | AI-report PDF plus search-selected 2–5 hospital comparison PDF |
 | Hospital overview | `src/components/hospitals/HospitalProfile.tsx` | Hospital information and S1–S4 quality/care measures in one page |
 | Historical ED duration | `src/components/s4/S4EmergencyCare.tsx` | Actively imported by `App.tsx`; historical OP-18b, not live waits |
 | Inspection history | `src/components/s6/S6Inspections.tsx` | Actively imported by `HospitalProfile.tsx`; chronology, filters, repeated tags and authenticated narratives |
@@ -39,6 +40,7 @@ The Vite proxy forwards same-origin `/api/*` requests to `http://127.0.0.1:8000`
 3. Choose **Search with Filters** to find hospitals by State, City, Hospital type and Rating. Advanced filters include ownership, emergency services, heart-failure readmission status, hip/knee data availability and historical ED duration (city required for that selection).
 4. Open a hospital to view its integrated **Overview** and **Inspection** tabs. S4 and S6 work within those views, not as separate homepage stories.
 5. Save an answered AI report, then open it from **Saved reports**. Saved reports are historical snapshots rather than live results.
+6. From search results, select 2–5 hospitals and choose **Compare & Export PDF** for a server-queried four-measure comparison. AI list, unrated-list, and inspection-history reports can be exported from their report view.
 
 **Measure safeguards:** No rating is not zero; combined hip/knee complications are not knee-only; heart-failure ERR is not mortality; ED duration is historical, not a live waiting estimate; missing inspection records are not proof of safety. CMS sources, footnotes, and dates should stay visible.
 
@@ -53,4 +55,5 @@ The Vite proxy forwards same-origin `/api/*` requests to `http://127.0.0.1:8000`
 - [ ] Open a hospital: overview values, source dates, unavailable-data notes, Inspection tab and narrative controls.
 - [ ] Ask the five expected demo/golden questions against a reachable backend; compare structured results to SQL evidence (the backend owner validates query correctness).
 - [ ] Save and reopen an AI report; ensure a different user cannot access it.
+- [ ] Export a supported AI report and a 2–5 hospital comparison PDF; verify `N/A` stays distinct from zero and provenance is present.
 - [ ] Check 390px / 768px layouts; run `npm run lint && npm run build`.

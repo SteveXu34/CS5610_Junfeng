@@ -9,6 +9,7 @@
 .report-caveats { color: var(--muted); font-size: 11px; margin: 4px 0; padding-left: 16px; }
 .report-sources a { color: #4d493d; text-decoration: underline; }
 .report-group { margin: 6px 0; }
+.report-unrated { margin-top: 14px; }
 .report-group-head { font-weight: 600; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; margin: 6px 0 2px; }
 .report-inspection { margin: 6px 0; }
 .report-inspection-head { font-weight: 600; font-size: 12px; margin-bottom: 2px; }

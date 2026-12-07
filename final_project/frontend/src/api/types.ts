@@ -94,11 +94,22 @@ export interface ReportHospital extends Hospital {
   county?: string | null;
   value?: number | null;
   overall_rating?: number | null;
+  /** Classification vs a baseline (e.g. HRRP ERR vs 1.0): "Better than expected", etc. */
+  performance?: string | null;
   interval?: { lower: number | null; higher: number | null };
   inspection?: {
     survey_count: number; citation_count: number; memo_count: number;
     condition_count: number; earliest_survey: string | null; latest_survey: string | null;
   };
+}
+
+/** A hospital with no published overall rating, in a report's unrated section. */
+export interface ReportUnratedHospital extends Hospital {
+  /** Always null: a missing rating is never a zero rating. */
+  overall_rating: null;
+  footnote_code: string | null;
+  /** CMS footnote text, or null when no explanation is available. */
+  reason: string | null;
 }
 
 export interface ReportSummary {
@@ -133,6 +144,7 @@ export interface Report {
   data_as_of: string | null;
   generated_at: string | null;
   hospitals?: ReportHospital[];
+  unrated?: ReportUnratedHospital[];
   summary?: ReportSummary;
   metric?: Record<string, number>;
   hospital?: Partial<ReportHospital> & { facility_id: string };
