@@ -768,6 +768,14 @@
   font-size: 18px;
 }
 
+.hqe-result-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
 .hqe-hospital-list {
   display: grid;
   gap: 11px;

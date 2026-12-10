@@ -56,6 +56,20 @@ type Mode = 'chat' | 'search';
 
 type SearchMode = 'full' | 'basic';
 
+// Which metric the result list is ordered by, and the direction. Each metric
+// reads its value from the matching section; 'name' sorts alphabetically.
+type SortMetric = 'name' | 'rating' | 'hf-err' | 's3-comp' | 's4-ed';
+type SortDir = 'asc' | 'desc';
+
+// Dropdown labels for each sortable metric, in display order.
+const SORT_METRIC_LABELS: Record<SortMetric, string> = {
+  name: 'Name',
+  rating: 'Overall star rating',
+  'hf-err': 'Heart-failure readmissions (ERR)',
+  's3-comp': 'Hip/knee complication rate',
+  's4-ed': 'Emergency wait (median minutes)',
+};
+
 // Use the shared SearchHospital from types.ts (non-optional nulls).
 type SearchHospital = ApiSearchHospital;
 
@@ -324,9 +338,10 @@ function App() {
   const [s1Result, setS1Result] =
     useState<S1RatingsResponse | null>(null);
 
-  // Result order: 'name' keeps the backend order; 'hf-err' sorts by S2 ERR.
-  const [resultSort, setResultSort] =
-    useState<'name' | 'hf-err'>('name');
+  // Result order (display only): which metric, and direction. 'asc' is
+  // low → high; hospitals with no value for the metric always sort last.
+  const [sortMetric, setSortMetric] = useState<SortMetric>('name');
+  const [sortDir, setSortDir] = useState<SortDir>('asc');
 
   // Number of optional filters currently selected.
   const advancedFilterCount = [
@@ -858,32 +873,64 @@ function App() {
     ) ?? []
   );
 
-  /**
-   * Sorted copy of the search results for display only.
-   * 'hf-err' sorts by heart-failure ERR ascending, missing ERR last.
-   */
-  const displayedHospitals = [...(searchResult?.data.hospitals ?? [])];
-
-  if (resultSort === 'hf-err') {
-    const hfErr = (facilityId: string) =>
-      s2ByFacilityId.get(facilityId)?.excess_readmission_ratio ?? null;
-
-    displayedHospitals.sort((a, b) => {
-      const errA = hfErr(a.facility_id);
-      const errB = hfErr(b.facility_id);
-
-      if (errA === null && errB === null) return 0;
-      if (errA === null) return 1;
-      if (errB === null) return -1;
-      return errA - errB;
-    });
-  }
-
   const s3ByFacilityId = new Map(
     s3Result?.data.hospitals.map(
       (hospital) => [hospital.facility_id, hospital]
     ) ?? []
   );
+
+  /**
+   * Value a hospital is ordered by for the chosen metric, reading from the
+   * matching section. null means "no value" (e.g. not in that section's
+   * results), which always sorts last regardless of direction.
+   */
+  const sortValue = (
+    hospital: SearchHospital
+  ): number | string | null => {
+    switch (sortMetric) {
+      case 'name':
+        return hospital.name;
+      case 'rating':
+        return hospital.overall_rating;
+      case 'hf-err':
+        return (
+          s2ByFacilityId.get(hospital.facility_id)
+            ?.excess_readmission_ratio ?? null
+        );
+      case 's3-comp':
+        return (
+          s3ByFacilityId.get(hospital.facility_id)
+            ?.complication_rate ?? null
+        );
+      case 's4-ed':
+        return (
+          edByFacilityId.get(hospital.facility_id)
+            ?.median_minutes ?? null
+        );
+    }
+  };
+
+  /**
+   * Sorted copy of the search results for display only; the data itself is
+   * unchanged. Missing values sink to the bottom either direction.
+   */
+  const displayedHospitals = [...(searchResult?.data.hospitals ?? [])];
+
+  displayedHospitals.sort((a, b) => {
+    const valueA = sortValue(a);
+    const valueB = sortValue(b);
+
+    if (valueA === null && valueB === null) return 0;
+    if (valueA === null) return 1;
+    if (valueB === null) return -1;
+
+    const base =
+      typeof valueA === 'string' && typeof valueB === 'string'
+        ? valueA.localeCompare(valueB)
+        : (valueA as number) - (valueB as number);
+
+    return sortDir === 'asc' ? base : -base;
+  });
 
   /**
    * Open a selected Hospital Profile.
@@ -1590,24 +1637,46 @@ function App() {
 
                   {/* Display order only; the data itself is unchanged */}
                   {searchResult.data.hospitals.length > 0 && (
-                    <label htmlFor="hqe-result-sort">
-                      Sort by{' '}
+                    <div className="hqe-result-sort">
+                      <label htmlFor="hqe-result-sort-metric">
+                        Sort by{' '}
 
-                      <select
-                        id="hqe-result-sort"
-                        value={resultSort}
-                        onChange={(event) =>
-                          setResultSort(
-                            event.target.value as 'name' | 'hf-err'
-                          )
-                        }
-                      >
-                        <option value="name">Name</option>
-                        <option value="hf-err">
-                          Heart-failure readmissions (best first)
-                        </option>
-                      </select>
-                    </label>
+                        <select
+                          id="hqe-result-sort-metric"
+                          value={sortMetric}
+                          onChange={(event) =>
+                            setSortMetric(
+                              event.target.value as SortMetric
+                            )
+                          }
+                        >
+                          {(
+                            Object.keys(
+                              SORT_METRIC_LABELS
+                            ) as SortMetric[]
+                          ).map((metric) => (
+                            <option key={metric} value={metric}>
+                              {SORT_METRIC_LABELS[metric]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>{' '}
+
+                      <label htmlFor="hqe-result-sort-dir">
+                        <select
+                          id="hqe-result-sort-dir"
+                          value={sortDir}
+                          onChange={(event) =>
+                            setSortDir(
+                              event.target.value as SortDir
+                            )
+                          }
+                        >
+                          <option value="asc">Low → high</option>
+                          <option value="desc">High → low</option>
+                        </select>
+                      </label>
+                    </div>
                   )}
 
                   <div className="hqe-hospital-list">

@@ -27,7 +27,7 @@ The Vite proxy forwards same-origin `/api/*` requests to `http://127.0.0.1:8000`
 | Saved reports | `src/components/reports/SavedReports.tsx` | User-scoped save/open/archive |
 | PDF exports | `src/components/report/ReportView.tsx`, `src/App.tsx`, `src/api/reports.ts` | AI-report PDF plus search-selected 2–5 hospital comparison PDF |
 | Hospital overview | `src/components/hospitals/HospitalProfile.tsx` | Hospital information and S1–S4 quality/care measures in one page |
-| Historical ED duration | `src/components/s4/S4EmergencyCare.tsx` | Actively imported by `App.tsx`; historical OP-18b, not live waits |
+| Historical ED duration | `src/components/s4/S4EmergencyCare.tsx` | Actively imported by `App.tsx`; historical OP-18a (all ED patients), not live waits |
 | Inspection history | `src/components/s6/S6Inspections.tsx` | Actively imported by `HospitalProfile.tsx`; chronology, filters, repeated tags and authenticated narratives |
 | Backend service wrappers / shared types | `src/api/*.ts` | `/api/auth`, `/api/chat`, `/api/reports`, `/api/hospitals`, S1–S4 and S6 |
 
